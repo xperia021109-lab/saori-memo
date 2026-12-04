@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#f7f7fb">
+<title>さおりメモ</title>
+<link rel="manifest" href="manifest.webmanifest">
+<style>
+:root{font-family:system-ui,-apple-system,"Noto Sans JP",sans-serif;color:#222;background:#f7f7fb}
+*{box-sizing:border-box}body{margin:0;padding:env(safe-area-inset-top) 16px env(safe-area-inset-bottom);max-width:560px;margin-inline:auto}
+header{text-align:center;padding:28px 8px 18px}h1{font-size:28px;margin:0 0 6px}header p{margin:0;color:#707080;font-size:13px}
+main{display:grid;gap:14px}.menu button{width:100%;border:0;border-radius:18px;padding:20px;text-align:left;font-size:19px;font-weight:700;color:white;box-shadow:0 3px 10px #00000012}
+.primary{background:#287bce}.secondary{background:#258a68}.neutral{background:#5b6472}
+button{font:inherit;cursor:pointer}.sub{display:block;font-size:12px;font-weight:400;opacity:.9;margin-top:5px}
+.panel{background:white;border-radius:18px;padding:16px;box-shadow:0 2px 12px #0000000a}
+.hidden{display:none}label{display:block;font-weight:650;margin:12px 0 6px}
+textarea,input{width:100%;border:1px solid #d7d9e0;border-radius:12px;padding:12px;font:inherit;background:white}
+textarea{min-height:130px;resize:vertical}.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.smallbtn{border:0;border-radius:12px;padding:11px 14px;background:#eceef3;color:#222;font-weight:650}
+.save{background:#287bce;color:white}.back{background:transparent;color:#4c5565;padding:8px 0}
+.note{border:1px solid #e7e8ee;border-radius:12px;padding:12px;margin-top:10px}
+.note h3{font-size:15px;margin:0 0 5px}.note p{white-space:pre-wrap;margin:0;color:#555;font-size:14px}
+.meta{font-size:11px;color:#888;margin-top:8px}.empty{color:#777;text-align:center;padding:28px 8px}
+.notice{font-size:12px;color:#777;line-height:1.6;margin-top:12px}
+</style>
+</head>
+<body>
+<header><h1>🌷 さおりメモ</h1><p>思いついたら、すぐ記録。</p></header>
+<main>
+<section id="home" class="menu">
+<button class="primary" onclick="show('editor','メモ')">✍️ メモする<span class="sub">音声入力・文字入力</span></button>
+<button class="secondary" onclick="showList('メモ')">📒 メモを見る<span class="sub">保存したメモを確認</span></button>
+<button class="neutral" onclick="showList('TODO')">☑️ TODOを見る<span class="sub">やることを確認</span></button>
+<p class="notice">試作版：現在はこの端末内に保存します。Notionへの自動保存はまだ接続していません。</p>
+</section>
+<section id="editor" class="panel hidden">
+<button class="back" onclick="show('home')">← ホームへ</button>
+<h2 id="editorTitle">メモする</h2>
+<label for="entryTitle">タイトル（任意）</label><input id="entryTitle" placeholder="例：あとで買うもの">
+<label for="entryBody">内容</label><textarea id="entryBody" placeholder="ここに入力、または音声入力…"></textarea>
+<div class="actions">
+<button class="smallbtn" onclick="startVoice()">🎤 音声入力</button>
+<button class="smallbtn save" onclick="saveEntry()">保存する</button>
+</div>
+<p id="voiceStatus" class="notice"></p>
+</section>
+<section id="listing" class="panel hidden">
+<button class="back" onclick="show('home')">← ホームへ</button>
+<h2 id="listTitle">メモを見る</h2><div id="items"></div>
+</section>
+</main>
+<script>
+let currentType='メモ';
+function getItems(){try{return JSON.parse(localStorage.getItem('saori_memo_items')||'[]')}catch(e){return []}}
+function setItems(a){localStorage.setItem('saori_memo_items',JSON.stringify(a))}
+function show(id,type){document.querySelectorAll('main>section').forEach(s=>s.classList.add('hidden'));document.getElementById(id).classList.remove('hidden');if(id==='editor'){currentType=type||'メモ';document.getElementById('editorTitle').textContent=currentType+'する';document.getElementById('entryTitle').value='';document.getElementById('entryBody').value='';document.getElementById('voiceStatus').textContent='';}}
+function saveEntry(){const title=document.getElementById('entryTitle').value.trim();const body=document.getElementById('entryBody').value.trim();if(!body){alert('内容を入力してね');return}const a=getItems();a.unshift({id:Date.now(),type:currentType,title:title||body.slice(0,24),body,created:new Date().toLocaleString('ja-JP'),done:false});setItems(a);alert('この端末に保存したよ');showList(currentType)}
+function showList(type){currentType=type;show('listing');document.getElementById('listTitle').textContent=type==='TODO'?'TODOを見る':'メモを見る';const target=document.getElementById('items');const rows=getItems().filter(x=>x.type===type);target.innerHTML='';if(!rows.length){target.innerHTML='<div class="empty">まだ'+type+'はありません</div>';return}rows.forEach(x=>{const d=document.createElement('article');d.className='note';const h=document.createElement('h3');h.textContent=(type==='TODO'?(x.done?'☑ ':'□ '):'')+x.title;const p=document.createElement('p');p.textContent=x.body;const m=document.createElement('div');m.className='meta';m.textContent=x.created;d.append(h,p,m);if(type==='TODO'){const b=document.createElement('button');b.className='smallbtn';b.textContent=x.done?'未完了に戻す':'完了にする';b.onclick=()=>{const a=getItems();const i=a.findIndex(y=>y.id===x.id);a[i].done=!a[i].done;setItems(a);showList(type)};d.append(b)}target.append(d)})}
+function startVoice(){const SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(!SR){document.getElementById('voiceStatus').textContent='このブラウザでは音声入力に対応していません。キーボード入力を使ってね。';return}const r=new SR();r.lang='ja-JP';r.interimResults=false;r.onresult=e=>{const t=e.results[0][0].transcript;const box=document.getElementById('entryBody');box.value+=(box.value?'\n':'')+t;document.getElementById('voiceStatus').textContent='音声を文字にしました。内容を確認して保存してね。'};r.onerror=()=>document.getElementById('voiceStatus').textContent='音声入力を完了できませんでした。マイクの許可を確認してね。';r.start();document.getElementById('voiceStatus').textContent='話してください…'}
+if('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('./sw.js').catch(()=>{});
+</script>
+</body></html>
